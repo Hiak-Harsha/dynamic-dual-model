@@ -284,3 +284,9 @@ python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 - [docs/CURRENT_STATE_AUDIT.md](docs/CURRENT_STATE_AUDIT.md) — Module coverage, bug resolution record, and diagnostic baseline
 - [docs/FINAL_V8_1_READINESS.md](docs/FINAL_V8_1_READINESS.md) — V9.1 Universal Runtime readiness report & 32-area verification matrix
 - [examples/v5_trace_examples.md](examples/v5_trace_examples.md) — Execution trace examples
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE) for details.
