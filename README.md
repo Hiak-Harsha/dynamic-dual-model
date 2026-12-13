@@ -1,6 +1,7 @@
 # Dynamic Dual-Mode Model Architecture (`v9.1.0`)
 
 [![CI](https://github.com/Hiak-Harsha/dynamic-dual-model/actions/workflows/ci.yml/badge.svg)](https://github.com/Hiak-Harsha/dynamic-dual-model/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/dynamic-dual-model.svg)](https://pypi.org/project/dynamic-dual-model/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Tests: 278 Passed](https://img.shields.io/badge/Tests-278%20passed-brightgreen)](tests/)
@@ -107,17 +108,17 @@ Multi-Axis Router (router.py)
 
 ## Quick Start
 
-### Option A: Zero-Clone Install (`uvx` or `pip` directly from GitHub)
+### Option A: Zero-Clone Install (PyPI via `pip` or `uvx`)
 
-Run the gateway or MCP server without manually cloning the repository:
+Run the gateway, CLI agent, or MCP server without cloning the repository:
 
 ```powershell
-# Run directly with uvx (no manual venv or clone)
-uvx --from git+https://github.com/Hiak-Harsha/dynamic-dual-model dual-mode-gateway --port 8787
-uvx --from git+https://github.com/Hiak-Harsha/dynamic-dual-model dual-mode-agent --provider ollama --model llama3.2
+# Run directly from PyPI with uvx (no manual venv or clone)
+uvx --from dynamic-dual-model dual-mode-gateway --port 8787
+uvx --from dynamic-dual-model dual-mode-agent --provider ollama --model llama3.2
 
 # Or install CLI commands once via pip:
-pip install git+https://github.com/Hiak-Harsha/dynamic-dual-model.git
+pip install dynamic-dual-model
 dual-mode-gateway --port 8787
 dual-mode-agent --list-providers
 dual-mode-mcp
