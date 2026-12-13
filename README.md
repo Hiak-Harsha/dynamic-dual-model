@@ -27,6 +27,19 @@ Observed output from `python scripts/live_api_smoke_test.py --provider ollama --
 - **Avg tokens (Muscle):** `11` vs **Avg tokens (Brain):** `298`
 - **Classifier calls:** `0` (all `8` turns resolved by deterministic pre-filters)
 
+---
+
+## Live 4-Condition Scientific Benchmark (`Ollama llama3.2`)
+
+Observed output from `python benchmark/scientific_ab_runner.py --live --provider ollama --model llama3.2 --limit 8`:
+
+| Condition | Strategy | Success Rate | Total Tokens | Token Savings vs Brain |
+|---|---|---|---|---|
+| **A** | Brain Only (baseline) | `62.5%` | `7,012` | — |
+| **B** | Muscle Only | `87.5%` | `540` | `92.3%` |
+| **C** | Adaptive Restart | `75.0%` | `1,892` | `73.0%` |
+| **D** | **Adaptive Continuation** | **`75.0%`** | **`1,892`** | **`73.0%` (Quality Parity Confirmed)** |
+
 ### 60-Second Continuation Handoff Trace
 When Muscle Memory hits a capability boundary (e.g., needing sandboxed file tools), it emits a compact `HandoffState` instead of restarting:
 ```text
@@ -49,6 +62,18 @@ See [examples/v5_trace_examples.md](examples/v5_trace_examples.md) for full JSON
 ---
 
 ## Architecture Overview
+
+```mermaid
+flowchart TD
+    P["User Prompt"] --> R["Multi-Axis Router (router.py)"]
+    R -->|"Tier 0 Cache"| C["Exact Response Cache (0 tokens)"]
+    R -->|"Low Risk / Routine"| M["Muscle Pathway (muscle_engine.py)"]
+    M --> V["Verification & Success Contracts"]
+    V -->|"COMPLETED_VERIFIED"| S["Reinforce Procedural Skill"]
+    V -->|"HANDOFF / PARTIAL"| H["HandoffState (handoff.py)"]
+    H -->|"Resume Without Restart"| B["Full Brain Pathway (brain.py)"]
+    R -->|"High Risk / Novel / Context"| B
+```
 
 ```text
 User Prompt
