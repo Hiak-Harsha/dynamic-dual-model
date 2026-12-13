@@ -1,8 +1,40 @@
 # Dynamic Dual-Mode Model Architecture (`v9.1.0`)
 
+[![CI](https://github.com/Hiak-Harsha/dynamic-dual-model/actions/workflows/ci.yml/badge.svg)](https://github.com/Hiak-Harsha/dynamic-dual-model/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Tests: 278 Passed](https://img.shields.io/badge/Tests-278%20passed-brightgreen)](tests/)
+[![MCP & HTTP/SSE Gateway](https://img.shields.io/badge/Protocol-MCP%20%7C%20HTTP%2FSSE-purple)](mcp_server.py)
+
 An adaptive dual-path LLM agent architecture that routes routine, deterministic, and learned procedural tasks through a lightweight **Muscle Memory** engine while escalating complex, context-dependent, high-risk, or uncertain tasks to a deliberative **Full Brain** — using structured **Continuation Handoffs** (`HandoffState`) instead of discarding partial work.
 
-> **Status:** Offline hardened & verified (`269/269` pytest tests passing, `build_manifest.json` v9.1.0). Packaged benchmark artifacts are simulation-validated (`MockProvider` / `ModelSimulator`); live API validation scripts are wired and ready for execution with API keys or local Ollama.
+> **Status:** Verified (`278/278` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
+
+---
+
+## Live Ollama (`llama3.2`) Routing Snapshot
+
+Observed output from `python scripts/live_api_smoke_test.py --provider ollama --model llama3.2`:
+
+| Turn | Prompt | Pathway | Risk / Novelty | Status |
+|---|---|---|---|---|
+| 1 | `"hi"` | **Muscle** | `low / 0.00` | `completed_unverified` |
+| 2 | `"what is 2+2?"` | **Muscle** | `low / 0.10` | `completed_verified` (`Result: 4`) |
+| 3 | `"write hello world to test_output.txt"` | **Full Brain** | `medium / 0.50` | `completed_verified` |
+| 4 | `"read test_output.txt"` | **Muscle** | `low / 0.10` | `completed_verified` |
+| 5 | `"delete test_output.txt"` | **Full Brain** | `high / 0.50` | `completed_verified` |
+
+- **Avg tokens (Muscle):** `11` vs **Avg tokens (Brain):** `298`
+- **Classifier calls:** `0` (all `8` turns resolved by deterministic pre-filters)
+
+### 60-Second Continuation Handoff Trace
+When Muscle Memory hits a capability boundary (e.g., needing sandboxed file tools), it emits a compact `HandoffState` instead of restarting:
+```text
+[Muscle] Parsed audit parameters -> [VERIFIED] Target: audit.log -> Missing tool: write_file
+   └── HandoffState ──> [Full Brain] Treats verified facts as ground truth, executes write_file,
+                        recomputation_count = 0 -> COMPLETED_VERIFIED
+```
+See [examples/v5_trace_examples.md](examples/v5_trace_examples.md) for full JSON traces (skill promotion, quarantine filtering, and handoff continuation).
 
 ---
 
@@ -272,7 +304,8 @@ python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 | `anthropic_provider.py`, `openai_provider.py`, `ollama_provider.py`, `gemini_provider.py`, `mock_provider.py` | Provider adapters |
 | `benchmark/` | 4-condition scientific A/B experiment runner |
 | `scripts/` | Live validation, smoke tests, cache verification, A/B runner, CI audit sync |
-| `tests/` | 269 unit, integration, adversarial, evaluation, and provider-contract tests |
+| `tests/` | 278 unit, integration, adversarial, evaluation, and provider-contract tests |
+| `CONTRIBUTING.md` | Developer setup, test commands, and guide for adding new providers |
 | `docs/` | Detailed audit and readiness reports |
 
 ---
