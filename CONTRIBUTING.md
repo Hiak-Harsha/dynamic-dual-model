@@ -1,34 +1,25 @@
-# Contributing to Dynamic Dual-Mode Model Architecture
+# Contributing to dynamic-dual-model
 
-Thank you for helping improve **dynamic-dual-model**! Contributions across provider adapters, routing heuristics, verification contracts, benchmarks, and docs are welcome.
+Thank you for contributing! This repository follows standard open-source organization governance. Direct pushes to `main`, unreviewed merges, and failing CI checks are blocked by branch protection.
 
-## Local Development Setup
+## 1. Workflow: Issue -> Fork -> Branch -> PR
+1. Pick an open issue (or open one using `.github/ISSUE_TEMPLATE/bug_report.yml`) before starting major changes.
+2. Fork the repository, clone it, and create a topic branch from `main`:
+   - `feat/<name>`, `fix/<name>`, `docs/<name>`, `refactor/<name>`, `test/<name>`, `chore/<name>`
+3. Follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g., `feat: add validation`, `fix: handle empty input`).
 
-```powershell
-git clone https://github.com/Hiak-Harsha/dynamic-dual-model.git
-cd dynamic-dual-model
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1   # or: source .venv/bin/activate
-pip install -r requirements.txt pytest pytest-cov
-```
+## 2. Pull Request Requirements
+- Open a Pull Request against `Hiak-Harsha/dynamic-dual-model:main` using `.github/PULL_REQUEST_TEMPLATE.md`.
+- Reference the linked issue (`Fixes #<number>`).
+- Run all project tests and linters locally before marking the PR ready for review.
+- Never commit `.env`, tokens, or credentials.
 
-## Verification Before Opening a PR
+## 3. Review & Merge Gates (Enforced by GitHub)
+- **CI Status Checks:** All required CI checks must pass and the branch must be up to date with `main`.
+- **Code Owner Review:** At least 1 approval from `.github/CODEOWNERS` is required; new commits dismiss stale approvals.
+- **Conversation Resolution:** All review threads must be resolved before merging.
+- **Protected Default Branch:** Direct pushes and force-pushes to `main` are blocked.
 
-1. Compile-check and run the full test suite:
-   ```powershell
-   python -m compileall -q .
-   python -m pytest -q
-   ```
-2. Verify manifest & audit sync (if you modified core modules, sync with `--update` when appropriate):
-   ```powershell
-   python scripts/verify_audit_sync.py
-   ```
-3. Run the deterministic smoke check:
-   ```powershell
-   python scripts/live_api_smoke_test.py --mock
-   ```
-
-## Adding a New Provider
-1. Implement the `ModelProvider` interface in a new `<name>_provider.py` module (see `ollama_provider.py` or `openai_provider.py`).
-2. Register it in `provider_registry.py` (`ProviderRegistry` / `ProviderFactory`).
-3. Add contract tests under `tests/`.
+## 4. Code of Conduct & Security
+- Follow `CODE_OF_CONDUCT.md` in all interactions.
+- Report security issues privately per `SECURITY.md`.
