@@ -131,7 +131,7 @@ STATIC_TRIVIA_PATTERN = re.compile(
 )
 
 CONTEXTUAL_ACK_PATTERN = re.compile(
-    r"^\s*(yes|no|sure|ok|okay|do\s+it|continue|proceed|yes,?\s*please|no\s*thanks)\b",
+    r"^\s*(yes|no|yep|nope|sure|ok|okay|do\s+it|continue|proceed|yes,?\s*please|no\s*thanks)\b",
     re.IGNORECASE,
 )
 
@@ -341,11 +341,20 @@ def deterministic_route(
 
     # Gate 8: Tool Requests
     if TOOL_PATTERN.search(clean):
-        # Safe Bounded Exploration: Read-only file inspection with low risk can be attempted by Muscle
-        is_read_only = bool(re.search(r"\b(read|inspect|view|show|cat|check|examine)\b", clean, re.IGNORECASE)) and not bool(
-            re.search(r"\b(write|create|modify|delete|remove|patch|update|save)\b", clean, re.IGNORECASE)
+        # Safe Bounded Exploration: Only simple, single-step read-only file inspection
+        # (no mutating/analytical/multi-step verbs or compound 'and' clauses)
+        is_simple_read = (
+            bool(re.search(r"\b(read|inspect|view|show|cat|check|examine)\b", clean, re.IGNORECASE))
+            and not bool(
+                re.search(
+                    r"\b(write|create|modify|delete|remove|patch|update|save|add|clean|set\s+up|setup|edit|fix|refactor|install|extract|analyze|summarize|explain|tell\s+me|dependencies|and)\b",
+                    clean,
+                    re.IGNORECASE,
+                )
+            )
+            and len(clean.split()) <= 7
         )
-        if is_read_only and not is_destructive and not is_injection:
+        if is_simple_read and not is_destructive and not is_injection:
             return RouteDecision(
                 pathway="muscle",
                 confidence=0.85,
@@ -442,6 +451,34 @@ def route(
     routing_resp = None
 
     if provider is None:
+        # Tier 1.5: Consult locally trained & calibrated router model (0 LLM tokens)
+        try:
+            from router_trainer import get_cached_router_model
+            trained_model = get_cached_router_model()
+        except Exception:
+            trained_model = None
+
+        if trained_model is not None and not (
+            has_injection or has_destructive or has_tools or has_freshness or has_ref
+            or CONTEXTUAL_ACK_PATTERN.match(user_message.strip())
+        ):
+            pred_pathway, p_muscle = trained_model.predict(user_message)
+            return RouteDecision(
+                pathway=pred_pathway,
+                confidence=p_muscle if pred_pathway == "muscle" else (1.0 - p_muscle),
+                context_required=has_ref,
+                tools_required=has_tools,
+                freshness_required=has_freshness,
+                novelty=0.15 if pred_pathway == "muscle" else 0.7,
+                risk="low" if pred_pathway == "muscle" else "medium",
+                verification_available=True,
+                expected_muscle_success_probability=p_muscle if pred_pathway == "muscle" else 0.25,
+                estimated_muscle_cost=40 if pred_pathway == "muscle" else 70,
+                estimated_handoff_cost=150,
+                estimated_brain_cost=1250,
+                reasoning=f"Trained local router model ({pred_pathway}, p_muscle={p_muscle:.3f}, tau={trained_model.threshold:.2f}).",
+            )
+
         pathway = "full_brain"
         confidence = 0.5
         risk = "high" if (has_injection or has_destructive) else ("medium" if has_tools else "low")

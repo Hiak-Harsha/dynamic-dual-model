@@ -4,8 +4,8 @@
   "test_count": 269,
   "test_status": "ALL_PASSING",
   "test_suite": {
-    "total_tests": 295,
-    "passing_tests": 295,
+    "total_tests": 297,
+    "passing_tests": 297,
     "skipped_tests": 0,
     "failed_tests": 0
   },
@@ -56,17 +56,17 @@
     "anthropic_provider.py": "c9aa37a99c0dd6a0fb6d58277455a79e69651c611a353095a23849e171d88b46",
     "mock_provider.py": "7d9cd384b8e3b6910a69e965eccdde2106c17f1c99c27d533d0db1aa9fd5c54e",
     "ollama_provider.py": "6c086a291b5a9bdb94c0492141a5e5471a61f7ee80cfee928e97ed42f54eb07d",
-    "gemini_provider.py": "65987bbfd41f7fb838e4e4ee06258d95e35811c94bc561562e4e21fa1832a76f",
-    "procedural_memory.py": "364be063dc03651d0168207508e7b1d3e8a93e4acf049180a27b64c27a8e77df",
+    "gemini_provider.py": "ca2009da3b3cfe216268c42e7e6c0e6fef6545c91b1b4e249e32c0ec4c15cb5a",
+    "procedural_memory.py": "52642ea456753a70f6de2a060944f245f073355e9270e62d1d1beb5f23a1e91a",
     "procedure_executor.py": "8f3774ff5b3ebaf51f82383c6888647d36cdc832d73d7a023209ea9dc87da9ce",
     "retry_util.py": "eccdcca7e6954b4bb212da47d22f9e204df46cf9acd77c57f6e596a2e468d919",
-    "router.py": "2ae4dd2d47280d0cbb3b3f47bdfa304c5c1921576c6b480000f27b6a0aac0130",
+    "router.py": "4698141c864e53a80176b823bdd8c449ff11f08de4ab8418ccc386b5afe83947",
     "success_contracts.py": "8d686dc5f9878e8766d86a1a5eb0212966d12eedc06fbc99d9f3a5ba4a24ada9",
     "tools.py": "db32c8d5b94276fac480d2f21ccf290e9f8be808c79e81ca97644900bcec4f31",
     "verification.py": "5d1a71d4f7bce964a636fb13074e16d253b7ded6f47de9d7bdf6c28a1a2b43db",
     "conftest.py": "fa6cd269f7ee96d365ff18c225f09b6c20218ca489537b16b4eabfeb84a1d46d",
     "universal_runtime.py": "f0db2c1d2f076b8802d00285ea59d14a4c2a5d98b8c1f299565bd1bd0cc73827",
-    "provider_registry.py": "0f24d7f9a16acc93d94de92b8afbaac619582b02d2a384c72ed4bd2adea8b259",
+    "provider_registry.py": "67bca44b26409a1aac1c32eaa757512bef27e8aa8b7e356987106311746be6b4",
     "tests/mock_provider.py": "f30d3d822817ad9fe4d53dc5303d9bedad00f3097cd4f8fa24f3fd50608600f4",
     "tests/model_simulator.py": "882e1fbc5b9488064a9d9281c2d89264fb55116c4211375f081be5c37cdbb79b"
   }
