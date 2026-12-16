@@ -111,7 +111,9 @@ GREETING_EXPANDED = re.compile(
 )
 
 PURE_ARITHMETIC_PATTERN = re.compile(
-    r"^\s*(what\s+is\s+|calculate\s+|compute\s+)?[-+]?\d+(\.\d+)?\s*[\+\-\*\/\%]\s*[-+]?\d+(\.\d+)?\s*[?=.]*\s*$",
+    r"^\s*(?:what\s+is\s+|calculate\s+|compute\s+)?"
+    r"\(*\s*[-+]?\d+(?:\.\d+)?\s*\)*"
+    r"(?:\s*(?:\*\*|[\+\-\*\/\%])\s*\(*\s*[-+]?\d+(?:\.\d+)?\s*\)*)+\s*[?=.]*\s*$",
     re.IGNORECASE,
 )
 

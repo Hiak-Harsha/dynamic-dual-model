@@ -86,6 +86,7 @@ class DualModeMCPServer:
             seed_path=os.path.join(REPO_ROOT, "seed_skills.json"),
         )
         self.executor = MuscleExecutor(provider=None, memory=self.memory, cache=self.cache)
+        self._registry = None
 
     def handle_message(self, msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         method = msg.get("method")
@@ -154,6 +155,18 @@ class DualModeMCPServer:
         if name == "muscle_execute":
             prompt = str(arguments.get("prompt", ""))
             decision = route(prompt, ConversationState(), cache=self.cache, memory=self.memory, provider=None)
+            if decision.pathway == "cache":
+                cached = self.cache.lookup(prompt)
+                if cached is not None:
+                    return json.dumps({
+                        "handled": True,
+                        "status": COMPLETED_VERIFIED,
+                        "skill_used": "response_cache",
+                        "tokens_used": 0,
+                        "output": cached.text,
+                        "verified_facts": ["Exact zero-token ResponseCache hit"],
+                    }, indent=2), False
+
             if decision.pathway not in {"cache", "muscle"} or (decision.pathway == "muscle" and not decision.procedure_match):
                 return json.dumps({
                     "handled": False,
@@ -204,8 +217,9 @@ class DualModeMCPServer:
             }, indent=2), False
 
         if name == "provider_status":
-            reg = build_default_registry()
-            return json.dumps({"providers": reg.provider_info()}, indent=2), False
+            if self._registry is None:
+                self._registry = build_default_registry()
+            return json.dumps({"providers": self._registry.provider_info()}, indent=2), False
 
         return f"Unknown tool: {name}", True
 

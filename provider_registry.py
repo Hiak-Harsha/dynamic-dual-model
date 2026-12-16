@@ -9,6 +9,7 @@ Per Non-Negotiable Rule: No giant `if provider ==` blocks.
 """
 
 from __future__ import annotations
+import importlib.metadata
 from typing import Any, Callable, Dict, List, Optional, Type
 
 from base import ModelProvider
@@ -95,6 +96,51 @@ class ProviderRegistry:
     def register(self, factory: ProviderFactory) -> None:
         """Register a provider factory."""
         self._factories[factory.name] = factory
+
+    def register_provider(
+        self,
+        name: str,
+        provider_class: Type[ModelProvider],
+        default_model: str,
+        capability_card_factory: Callable[[str], ModelCapabilityCard],
+        requires_api_key: Optional[str] = None,
+        description: str = "",
+        is_available_fn: Optional[Callable[[], bool]] = None,
+    ) -> None:
+        """Convenience helper for open-source users/plugins to register a provider in one call."""
+        self.register(
+            ProviderFactory(
+                name=name,
+                provider_class=provider_class,
+                default_model=default_model,
+                capability_card_factory=capability_card_factory,
+                requires_api_key=requires_api_key,
+                description=description,
+                is_available_fn=is_available_fn,
+            )
+        )
+
+    def discover_plugins(self, group: str = "dynamic_dual_model.providers") -> List[str]:
+        """Discover and register external provider plugins via Python entry points.
+
+        Third-party packages can expose a callable in `[project.entry-points."dynamic_dual_model.providers"]`
+        that accepts `registry: ProviderRegistry` and calls `registry.register_provider(...)`.
+        """
+        loaded: List[str] = []
+        try:
+            eps = importlib.metadata.entry_points(group=group)
+        except Exception:
+            return loaded
+
+        for ep in eps:
+            try:
+                plugin_fn = ep.load()
+                plugin_fn(self)
+                loaded.append(ep.name)
+            except Exception:
+                # Never break core runtime if a third-party plugin fails to load
+                continue
+        return loaded
 
     def get_factory(self, name: str) -> Optional[ProviderFactory]:
         """Get a registered factory by name."""
@@ -272,15 +318,15 @@ def _gemini_card_factory(model: str) -> ModelCapabilityCard:
         supports_thinking=True,
         supported_effort_levels=["low", "medium", "high", "max"],
         max_input_tokens=1000000,
-        max_output_tokens=8192,
+        max_output_tokens=65536,
         min_output_tokens=16,
         input_cost_per_1k=0.00015,
         output_cost_per_1k=0.0006,
     )
 
 
-def build_default_registry() -> ProviderRegistry:
-    """Builds the registry with all built-in provider factories."""
+def build_default_registry(load_plugins: bool = True) -> ProviderRegistry:
+    """Builds the registry with all built-in provider factories and optional entry-point plugins."""
     registry = ProviderRegistry()
 
     # OpenAI
@@ -360,12 +406,15 @@ def build_default_registry() -> ProviderRegistry:
         registry.register(ProviderFactory(
             name="gemini",
             provider_class=GeminiProvider,
-            default_model="gemini-1.5-flash",
+            default_model="gemini-2.5-flash",
             capability_card_factory=_gemini_card_factory,
             requires_api_key="GEMINI_API_KEY",
             description="Google Gemini models via REST API",
         ))
     except ImportError:
         pass
+
+    if load_plugins:
+        registry.discover_plugins()
 
     return registry

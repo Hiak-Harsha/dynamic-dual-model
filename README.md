@@ -4,12 +4,12 @@
 [![PyPI version](https://img.shields.io/pypi/v/dynamic-dual-model.svg)](https://pypi.org/project/dynamic-dual-model/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests: 278 Passed](https://img.shields.io/badge/Tests-278%20passed-brightgreen)](tests/)
+[![Tests: 295 Passed](https://img.shields.io/badge/Tests-295%20passed-brightgreen)](tests/)
 [![MCP & HTTP/SSE Gateway](https://img.shields.io/badge/Protocol-MCP%20%7C%20HTTP%2FSSE-purple)](mcp_server.py)
 
 An adaptive dual-path LLM agent architecture that routes routine, deterministic, and learned procedural tasks through a lightweight **Muscle Memory** engine while escalating complex, context-dependent, high-risk, or uncertain tasks to a deliberative **Full Brain** — using structured **Continuation Handoffs** (`HandoffState`) instead of discarding partial work.
 
-> **Status:** Verified (`278/278` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
+> **Status:** Verified (`295/295` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
 
 ---
 
@@ -41,6 +41,8 @@ Observed output from `python benchmark/scientific_ab_runner.py --live --provider
 | **C** | Adaptive Restart | `75.0%` | `1,892` | `73.0%` |
 | **D** | **Adaptive Continuation** | **`75.0%`** | **`1,892`** | **`73.0%` (Quality Parity Confirmed)** |
 
+![Benchmark Token Efficiency](docs/images/benchmark_efficiency.jpg)
+
 ### 60-Second Continuation Handoff Trace
 When Muscle Memory hits a capability boundary (e.g., needing sandboxed file tools), it emits a compact `HandoffState` instead of restarting:
 ```text
@@ -63,6 +65,8 @@ See [examples/v5_trace_examples.md](examples/v5_trace_examples.md) for full JSON
 ---
 
 ## Architecture Overview
+
+![Dynamic Dual-Mode Architecture](docs/images/architecture.jpg)
 
 ```mermaid
 flowchart TD
@@ -185,7 +189,53 @@ All providers plug into `UniversalModelRuntime` (`universal_runtime.py`) via `Mo
 | `openai` | `gpt-4o` | `OPENAI_API_KEY` | OpenAI Responses / Chat adapter (`openai_provider.py`) |
 | `anthropic` | `claude-sonnet-5` | `ANTHROPIC_API_KEY` | Anthropic Messages adapter (`anthropic_provider.py`) |
 | `openrouter` | `meta-llama/llama-3.3-70b-instruct` | `OPENROUTER_API_KEY` | OpenAI-compatible OpenRouter adapter |
-| `gemini` | `gemini-1.5-flash` | `GEMINI_API_KEY` | Google Generative Language REST adapter (`gemini_provider.py`) |
+| `gemini` | `gemini-2.5-flash` | `GEMINI_API_KEY` | Google Generative Language REST adapter (`gemini_provider.py`) |
+
+---
+
+## Open-Source Extensibility & Custom Model Plugins
+
+**dynamic-dual-model** is MIT-licensed and designed so anyone can plug in new models, providers, or verification contracts without modifying core routing or handoff code:
+
+### 1. Register a Custom Provider in Python
+```python
+from provider_registry import build_default_registry
+from universal_runtime import ModelCapabilityCard
+
+registry = build_default_registry()
+registry.register_provider(
+    name="my_local_vllm",
+    provider_class=MyVLLMProvider,
+    default_model="qwen2.5-coder-32b",
+    capability_card_factory=lambda m: ModelCapabilityCard(
+        provider_name="my_local_vllm",
+        model_id=m,
+        supports_tool_calls=True,
+        supports_structured_output=True,
+        max_input_tokens=128000,
+        max_output_tokens=8192,
+    ),
+    description="Custom vLLM OpenAI-compatible endpoint",
+)
+```
+
+### 2. Zero-Touch Entry-Point Plugins (`pip install`)
+Third-party packages can expose a plugin function via `pyproject.toml`:
+```toml
+[project.entry-points."dynamic_dual_model.providers"]
+my_provider = "my_package.provider:register"
+```
+`build_default_registry()` automatically discovers and loads all `dynamic_dual_model.providers` entry points (with fault isolation if a plugin fails).
+
+### 3. Multi-Model Matrix Testing
+Test routing, capability cards, and deterministic Muscle Memory across all providers and model variants in one command:
+```powershell
+# Offline capability + deterministic routing matrix across all registered models
+python scripts/multi_model_matrix.py
+
+# Include live inference checks on currently available providers (e.g. Ollama, Gemini)
+python scripts/multi_model_matrix.py --live --providers ollama gemini
+```
 
 ---
 
@@ -248,7 +298,7 @@ Exposed MCP tools: `dual_mode_route`, `muscle_execute`, `procedural_skill_lookup
 # 1. Bytecode / syntax check across all files
 python -m compileall -q .
 
-# 2. Full automated test suite (269 tests)
+# 2. Full automated test suite (295 tests)
 python -m pytest -q
 
 # 3. Universal Provider Conformance suite (35 tests)
@@ -330,7 +380,7 @@ python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 | `anthropic_provider.py`, `openai_provider.py`, `ollama_provider.py`, `gemini_provider.py`, `mock_provider.py` | Provider adapters |
 | `benchmark/` | 4-condition scientific A/B experiment runner |
 | `scripts/` | Live validation, smoke tests, cache verification, A/B runner, CI audit sync |
-| `tests/` | 278 unit, integration, adversarial, evaluation, and provider-contract tests |
+| `tests/` | 295 unit, integration, adversarial, evaluation, and provider-contract tests |
 | `CONTRIBUTING.md` | Developer setup, test commands, and guide for adding new providers |
 | `docs/` | Detailed audit and readiness reports |
 

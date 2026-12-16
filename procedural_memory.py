@@ -359,6 +359,7 @@ class ProceduralMemory:
         self.min_variants_eligible = min_variants_eligible
         self.skills: Dict[str, Skill] = {}
         self._compiled: Dict[str, List[re.Pattern]] = {}
+        self._lookup_cache: Dict[tuple, Optional[Skill]] = {}
         self._dirty = False
         self._last_save_time = time.time()
         self._load()
@@ -465,6 +466,10 @@ class ProceduralMemory:
         trigger gate -> candidate skills -> precondition check -> non-applicability check -> specificity & empirical score.
         """
         clean = user_message.strip()
+        cache_key = (clean, only_trusted)
+        if cache_key in self._lookup_cache:
+            return self._lookup_cache[cache_key]
+
         matched_candidates = []
 
         for skill in self.skills.values():
@@ -488,6 +493,9 @@ class ProceduralMemory:
             matched_candidates.append(skill)
 
         if not matched_candidates:
+            if len(self._lookup_cache) >= 512:
+                self._lookup_cache.clear()
+            self._lookup_cache[cache_key] = None
             return None
 
         # Prioritize deterministic skills first, then empirical success rate, then eligible/trusted, then variant diversity
@@ -500,7 +508,11 @@ class ProceduralMemory:
             ),
             reverse=True,
         )
-        return matched_candidates[0]
+        best = matched_candidates[0]
+        if len(self._lookup_cache) >= 512:
+            self._lookup_cache.clear()
+        self._lookup_cache[cache_key] = best
+        return best
 
     def retrieve(self, user_message: str, only_trusted: bool = True) -> Optional[Skill]:
         return self.retrieve_best_skill(user_message, only_trusted=only_trusted)
@@ -551,6 +563,7 @@ class ProceduralMemory:
         )
         self.skills[skill.id] = skill
         self._compile_skill(skill)
+        self._lookup_cache.clear()
         self._save()
         return skill
 
@@ -592,6 +605,7 @@ class ProceduralMemory:
                 skill.status = "eligible"
                 skill.confidence = 1.0
 
+        self._lookup_cache.clear()
         self._dirty = True
 
     def penalize(self, skill_id: str, error_reason: str = "", failure_evidence: str = "") -> None:
@@ -622,6 +636,7 @@ class ProceduralMemory:
         elif skill.empirical_success_rate < 0.5 and skill.failure_count >= 3:
             skill.status = "demoted"
 
+        self._lookup_cache.clear()
         self._dirty = True
 
     def revise_skill(
@@ -665,5 +680,6 @@ class ProceduralMemory:
         skill.distinct_variant_count = 0
         skill.confidence = 0.5
         skill.last_validated_at = datetime.now(timezone.utc).isoformat()
+        self._lookup_cache.clear()
         self._dirty = True
         return skill

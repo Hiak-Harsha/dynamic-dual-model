@@ -1,7 +1,7 @@
 """
 gemini_provider.py — Provider adapter for Google Gemini models.
 
-Supports Gemini models (default: gemini-1.5-flash / gemini-2.0-flash)
+Supports Gemini models (default: gemini-2.5-flash)
 via the Google Generative Language v1beta REST API.
 Operates with zero extra dependencies using the standard library urllib.request.
 
@@ -38,7 +38,7 @@ class GeminiProvider(ModelProvider):
 
     def __init__(
         self,
-        model: str = "gemini-1.5-flash",
+        model: str = "gemini-2.5-flash",
         api_key: Optional[str] = None,
         timeout: float = 60.0,
         request_fn: Optional[Any] = None,

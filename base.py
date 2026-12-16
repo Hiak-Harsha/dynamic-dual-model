@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import os
+import re
 from time import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -308,36 +309,41 @@ class ResponseCache:
         "ok", "okay", "k", "do it", "confirm", "cancel", "stop", "more", "next"
     }
 
+    _TRAILING_PUNCT_RE = re.compile(r"[!?.,]+$")
+    _WHITESPACE_RE = re.compile(r"\s+")
+    _SYNONYMS = {
+        "thank you": "thanks",
+        "thx": "thanks",
+        "ty": "thanks",
+    }
+
     def __init__(self, max_size: int = 256, ttl_seconds: float = 600.0):
         self.max_size = max_size
         self.ttl = ttl_seconds
         self._store: Dict[str, CacheEntry] = {}
 
     def _normalize(self, text: str) -> str:
-        import re
-        t = text.strip().lower()
-        t = re.sub(r"[!?.,]+$", "", t).strip()
-        t = re.sub(r"\s+", " ", t)
-        synonyms = {
-            "thank you": "thanks",
-            "thx": "thanks",
-            "ty": "thanks",
-        }
-        return synonyms.get(t, t)
+        t = self._TRAILING_PUNCT_RE.sub("", text.strip().lower()).strip()
+        t = self._WHITESPACE_RE.sub(" ", t)
+        return self._SYNONYMS.get(t, t)
+
+    def _is_norm_cacheable(self, norm: str) -> bool:
+        return norm not in self.DENY_LIST and norm in self.ALLOW_LIST
 
     def is_cacheable(self, user_message: str) -> bool:
-        norm = self._normalize(user_message)
-        if norm in self.DENY_LIST:
-            return False
-        return norm in self.ALLOW_LIST
+        return self._is_norm_cacheable(self._normalize(user_message))
+
+    def _key_from_norm(self, norm: str) -> str:
+        return sha256(norm.encode()).hexdigest()
 
     def _key(self, user_message: str) -> str:
-        return sha256(self._normalize(user_message).encode()).hexdigest()
+        return self._key_from_norm(self._normalize(user_message))
 
     def get(self, user_message: str) -> Optional[ProviderResponse]:
-        if not self.is_cacheable(user_message):
+        norm = self._normalize(user_message)
+        if not self._is_norm_cacheable(norm):
             return None
-        k = self._key(user_message)
+        k = self._key_from_norm(norm)
         entry = self._store.get(k)
         if entry is None:
             return None
@@ -351,13 +357,14 @@ class ResponseCache:
         return self.get(user_message)
 
     def put(self, user_message: str, resp: ProviderResponse, context_free: bool = True) -> None:
-        if not self.is_cacheable(user_message):
+        norm = self._normalize(user_message)
+        if not self._is_norm_cacheable(norm):
             return
         if len(self._store) >= self.max_size:
             # Evict oldest entry
             oldest_key = min(self._store, key=lambda k: self._store[k].timestamp)
             del self._store[oldest_key]
-        self._store[self._key(user_message)] = CacheEntry(
+        self._store[self._key_from_norm(norm)] = CacheEntry(
             response=resp, timestamp=time(), context_free=context_free
         )
 
@@ -488,6 +495,9 @@ MODEL_PRICING: Dict[str, Tuple[float, float]] = {
     "claude-haiku-4-5-20251001":    (0.0008, 0.004),
     "gpt-5.5":                      (0.003, 0.015),
     "gpt-5.4-mini":                 (0.0004, 0.0016),
+    "gpt-4o":                       (0.0025, 0.010),
+    "gemini-2.5-flash":             (0.00015, 0.0006),
+    "gemini-2.5-pro":               (0.00125, 0.010),
 }
 
 ZERO_COST_PROVIDERS = {"ollama"}
