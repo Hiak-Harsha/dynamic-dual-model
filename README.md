@@ -6,6 +6,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Tests: 295 Passed](https://img.shields.io/badge/Tests-295%20passed-brightgreen)](tests/)
 [![MCP & HTTP/SSE Gateway](https://img.shields.io/badge/Protocol-MCP%20%7C%20HTTP%2FSSE-purple)](mcp_server.py)
+[![M8ven Score](https://m8ven.ai/badge/mcp/Hiak-Harsha/dynamic-dual-model)](https://m8ven.ai/mcp/Hiak-Harsha/dynamic-dual-model?s=readme)
 
 An adaptive dual-path LLM agent architecture that routes routine, deterministic, and learned procedural tasks through a lightweight **Muscle Memory** engine while escalating complex, context-dependent, high-risk, or uncertain tasks to a deliberative **Full Brain** — using structured **Continuation Handoffs** (`HandoffState`) instead of discarding partial work.
 
