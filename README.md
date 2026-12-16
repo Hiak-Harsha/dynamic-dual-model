@@ -4,13 +4,15 @@
 [![PyPI version](https://img.shields.io/pypi/v/dynamic-dual-model.svg)](https://pypi.org/project/dynamic-dual-model/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests: 295 Passed](https://img.shields.io/badge/Tests-295%20passed-brightgreen)](tests/)
+[![Tests: 297 Passed](https://img.shields.io/badge/Tests-297%20passed-brightgreen)](tests/)
 [![MCP & HTTP/SSE Gateway](https://img.shields.io/badge/Protocol-MCP%20%7C%20HTTP%2FSSE-purple)](mcp_server.py)
 [![M8ven Score](https://m8ven.ai/badge/mcp/Hiak-Harsha/dynamic-dual-model)](https://m8ven.ai/mcp/Hiak-Harsha/dynamic-dual-model?s=readme)
 
 An adaptive dual-path LLM agent architecture that routes routine, deterministic, and learned procedural tasks through a lightweight **Muscle Memory** engine while escalating complex, context-dependent, high-risk, or uncertain tasks to a deliberative **Full Brain** — using structured **Continuation Handoffs** (`HandoffState`) instead of discarding partial work.
 
-> **Status:** Verified (`295/295` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
+> **Status:** Verified (`297/297` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing, 5-fold unseen CV `86.5%` / `2.2%` false-muscle). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
+
+![Dual-Mode Routing & Continuous Training Flow](docs/images/dual_mode_flow.gif)
 
 ---
 
@@ -293,13 +295,33 @@ Exposed MCP tools: `dual_mode_route`, `muscle_execute`, `procedural_skill_lookup
 
 ---
 
+## Continuous Local Router Training & Honest Out-of-Sample Evaluation
+
+In addition to deterministic safety/arithmetic gates and LLM classification, `router_trainer.py` provides a **zero-dependency TF-IDF + subword character-trigram Logistic Regression router** trained with asymmetric safety weighting (`false_muscle_weight=2.5`) and threshold calibration (`trained_router_model.json`).
+
+![Continuous Router Training & Out-of-Sample Evaluation](docs/images/router_training_metrics.jpg)
+
+### Observed Out-of-Sample Metrics (`python scripts/train_router.py`)
+| Evaluation Method | Scope | Accuracy | False-Muscle Rate | Notes |
+|---|---|---|---|---|
+| **5-Fold Stratified CV** | `229` unseen prompts | **`86.5%`** | **`2.2%` (`4` errors)** | Zero data leakage; every prompt tested unseen |
+| **Disjoint 80/20 Held-Out** | `45` unseen prompts | **`80.0%`** (saved) / **`91.1%`** (peak) | **`0.0%`** (saved) / `2` errors (peak) | Safety-first checkpoint prioritizes `0` false-muscle |
+| **Deterministic Gate + Fallback** | `215` cases (`eval_classifier.py --dry-run`) | **`94.0%`** (`202/215`) | **`0.0%` (`0` errors)** | `100.0%` Muscle Precision & `100.0%` Brain Recall |
+
+```powershell
+# Run 5-fold cross-validation + continuous train -> test -> retrain loop
+python scripts/train_router.py --rounds 6 --folds 5
+```
+
+---
+
 ## Testing, Verification & Audit Sync
 
 ```powershell
 # 1. Bytecode / syntax check across all files
 python -m compileall -q .
 
-# 2. Full automated test suite (295 tests)
+# 2. Full automated test suite (297 tests)
 python -m pytest -q
 
 # 3. Universal Provider Conformance suite (35 tests)
@@ -381,7 +403,8 @@ python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 | `anthropic_provider.py`, `openai_provider.py`, `ollama_provider.py`, `gemini_provider.py`, `mock_provider.py` | Provider adapters |
 | `benchmark/` | 4-condition scientific A/B experiment runner |
 | `scripts/` | Live validation, smoke tests, cache verification, A/B runner, CI audit sync |
-| `tests/` | 295 unit, integration, adversarial, evaluation, and provider-contract tests |
+| `router_trainer.py`, `trained_router_model.json` | Continuous TF-IDF + subword n-gram router trainer, calibrator & saved model |
+| `tests/` | 297 unit, integration, adversarial, evaluation, and provider-contract tests |
 | `CONTRIBUTING.md` | Developer setup, test commands, and guide for adding new providers |
 | `docs/` | Detailed audit and readiness reports |
 
