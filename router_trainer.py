@@ -32,8 +32,16 @@ def extract_features(text: str) -> List[str]:
     feats: List[str] = []
     for tok in tokens:
         feats.append(f"w:{tok}")
+        # Subword character n-grams improve generalization on unseen vocabulary
+        if len(tok) >= 4:
+            for j in range(len(tok) - 2):
+                feats.append(f"c3:{tok[j:j+3]}")
     for i in range(len(tokens) - 1):
         feats.append(f"b:{tokens[i]}_{tokens[i + 1]}")
+    if tokens:
+        feats.append(f"start1:{tokens[0]}")
+    if len(tokens) >= 2:
+        feats.append(f"start2:{tokens[0]}_{tokens[1]}")
 
     # Structural / length signals
     n_tok = len(tokens)
@@ -183,7 +191,7 @@ def train_continuous(
     patience: int = 25,
     lr: float = 0.35,
     l2_reg: float = 1e-4,
-    false_muscle_weight: float = 2.0,
+    false_muscle_weight: float = 2.5,
     val_fraction: float = 0.2,
     seed: int = 42,
 ) -> Tuple[TrainedRouterModel, TrainingMetrics]:
@@ -320,6 +328,86 @@ def train_continuous(
         converged=converged,
     )
     return model, metrics
+
+
+def cross_validate_continuous(
+    dataset: Iterable[Tuple[str, str]],
+    k_folds: int = 5,
+    max_epochs: int = 250,
+    target_accuracy: float = 0.99,
+    max_false_muscle_rate: float = 0.0,
+    patience: int = 30,
+    seed: int = 42,
+) -> Dict[str, Any]:
+    """Stratified K-fold cross-validation with zero data leakage.
+
+    Each fold trains from scratch on (K-1) folds and evaluates on the unseen K-th fold.
+    """
+    rng = random.Random(seed)
+    normalized: List[Tuple[str, str]] = [(t.strip(), lbl) for t, lbl in dataset]
+    pos = [s for s in normalized if str(s[1]).lower() in {"muscle", "muscle_memory", "1", "true"}]
+    neg = [s for s in normalized if s not in pos]
+    rng.shuffle(pos)
+    rng.shuffle(neg)
+
+    folds: List[List[Tuple[str, str]]] = [[] for _ in range(k_folds)]
+    for i, item in enumerate(pos):
+        folds[i % k_folds].append(item)
+    for i, item in enumerate(neg):
+        folds[i % k_folds].append(item)
+
+    total_test = 0
+    total_correct = 0
+    total_false_muscle = 0
+    total_false_brain = 0
+    total_actual_brain = 0
+    fold_results: List[Dict[str, Any]] = []
+
+    for fold_idx in range(k_folds):
+        test_fold = folds[fold_idx]
+        train_folds = [item for j, f in enumerate(folds) if j != fold_idx for item in f]
+
+        model, _ = train_continuous(
+            train_folds,
+            max_epochs=max_epochs,
+            target_accuracy=target_accuracy,
+            max_false_muscle_rate=max_false_muscle_rate,
+            patience=patience,
+            seed=seed + fold_idx,
+        )
+
+        test_bin = [
+            (t, 1 if str(l).lower() in {"muscle", "muscle_memory", "1", "true"} else 0)
+            for t, l in test_fold
+        ]
+        acc, fm_rate, fm_count = _evaluate_split(model, test_bin, model.threshold)
+        actual_brain = sum(1 for _, y in test_bin if y == 0)
+        correct = int(round(acc * len(test_bin)))
+        fb_count = len(test_bin) - correct - fm_count
+
+        total_test += len(test_bin)
+        total_correct += correct
+        total_false_muscle += fm_count
+        total_false_brain += fb_count
+        total_actual_brain += actual_brain
+        fold_results.append({
+            "fold": fold_idx + 1,
+            "n": len(test_bin),
+            "accuracy": round(acc, 4),
+            "false_muscle": fm_count,
+            "false_brain": fb_count,
+            "threshold": model.threshold,
+        })
+
+    return {
+        "k_folds": k_folds,
+        "total_samples": total_test,
+        "cv_accuracy": round(total_correct / max(1, total_test), 4),
+        "cv_false_muscle_count": total_false_muscle,
+        "cv_false_muscle_rate": round(total_false_muscle / max(1, total_actual_brain), 4),
+        "cv_false_brain_count": total_false_brain,
+        "folds": fold_results,
+    }
 
 
 _CACHED_ROUTER_MODEL: Optional[TrainedRouterModel] = None

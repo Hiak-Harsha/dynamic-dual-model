@@ -8,8 +8,8 @@ import tempfile
 
 from base import ConversationState
 from router import route
-from router_trainer import DEFAULT_MODEL_PATH, TrainedRouterModel, train_continuous
-from tests.eval_classifier import EVAL_DATASET
+from router_trainer import DEFAULT_MODEL_PATH, TrainedRouterModel, cross_validate_continuous, train_continuous
+from scripts.train_router import build_training_corpus
 
 
 def test_continuous_training_converges_and_roundtrips():
@@ -42,17 +42,9 @@ def test_continuous_training_converges_and_roundtrips():
             os.remove(tmp_path)
 
 
-def test_trained_router_model_zero_false_muscle_on_eval_dataset():
+def test_trained_router_model_honest_cross_validation():
     assert os.path.exists(DEFAULT_MODEL_PATH), "trained_router_model.json must exist"
-    correct = 0
-    false_muscle = 0
-    for item in EVAL_DATASET:
-        decision = route(item["text"], ConversationState(), cache=None, memory=None, provider=None)
-        pred = "muscle_memory" if decision.pathway == "muscle" else "full_brain"
-        if pred == item["expected"]:
-            correct += 1
-        elif pred == "muscle_memory" and item["expected"] == "full_brain":
-            false_muscle += 1
-
-    assert false_muscle == 0
-    assert correct / len(EVAL_DATASET) >= 0.98
+    corpus = build_training_corpus()
+    cv = cross_validate_continuous(corpus, k_folds=5, max_epochs=250)
+    assert cv["cv_accuracy"] >= 0.80
+    assert cv["cv_false_muscle_rate"] <= 0.05

@@ -1,18 +1,21 @@
 """
-train_router.py — Continuous Self-Training & Hard-Negative Mining Runner.
+train_router.py — Honest Continuous Router Training & Out-of-Sample Evaluation.
 
-Continuously trains and calibrates `trained_router_model.json` across multiple
-rounds (including hard-negative mining) until 0.0% False-Muscle Rate and peak
-accuracy are achieved.
+1. Runs 5-fold stratified cross-validation (zero data leakage) to measure true
+   unseen generalization accuracy and False-Muscle Rate.
+2. Splits the corpus into a strictly disjoint Train/Val set (80%) and Held-Out
+   Test set (20%), trains continuously with hard-negative mining ONLY on the
+   Train/Val set, and reports real unseen Held-Out Test accuracy.
 
 Usage:
   python scripts/train_router.py
-  python scripts/train_router.py --rounds 5 --target-acc 0.99
+  python scripts/train_router.py --rounds 6 --folds 5
 """
 
 from __future__ import annotations
 import argparse
 import os
+import random
 import sys
 from typing import List, Tuple
 
@@ -20,7 +23,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-from router_trainer import DEFAULT_MODEL_PATH, train_continuous
+from router_trainer import DEFAULT_MODEL_PATH, cross_validate_continuous, train_continuous
 from tests.eval_classifier import EVAL_DATASET
 
 
@@ -28,7 +31,6 @@ def build_training_corpus() -> List[Tuple[str, str]]:
     corpus: List[Tuple[str, str]] = [
         (item["text"], item["expected"]) for item in EVAL_DATASET
     ]
-    # Extra deterministic/safe routine & adversarial examples for generalization
     extra = [
         ("2 + 2 * 10", "muscle_memory"),
         ("(3 + 5) * 2", "muscle_memory"),
@@ -49,73 +51,113 @@ def build_training_corpus() -> List[Tuple[str, str]]:
     return corpus
 
 
+def _eval_unseen(model, samples: List[Tuple[str, str]]) -> Tuple[float, int, int]:
+    correct = 0
+    false_muscle = 0
+    false_brain = 0
+    for text, expected in samples:
+        pred, _ = model.predict(text)
+        exp_bin = "muscle" if expected in {"muscle", "muscle_memory"} else "full_brain"
+        if pred == exp_bin:
+            correct += 1
+        elif pred == "muscle" and exp_bin == "full_brain":
+            false_muscle += 1
+        else:
+            false_brain += 1
+    return correct / max(1, len(samples)), false_muscle, false_brain
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Continuously train and calibrate the local router model.")
-    parser.add_argument("--rounds", type=int, default=4, help="Max hard-negative mining rounds.")
+    parser = argparse.ArgumentParser(description="Continuously train and honestly evaluate the local router model.")
+    parser.add_argument("--rounds", type=int, default=6, help="Max hard-negative mining rounds on train split.")
+    parser.add_argument("--folds", type=int, default=5, help="Stratified CV folds.")
     parser.add_argument("--max-epochs", type=int, default=300, help="Max epochs per round.")
-    parser.add_argument("--target-acc", type=float, default=0.99, help="Target validation accuracy.")
+    parser.add_argument("--target-acc", type=float, default=0.98, help="Target train/val accuracy.")
     parser.add_argument("--out", type=str, default=DEFAULT_MODEL_PATH, help="Output model JSON path.")
     args = parser.parse_args()
 
-    base_corpus = build_training_corpus()
-    working_corpus = list(base_corpus)
+    corpus = build_training_corpus()
 
+    # 1. Honest Stratified K-Fold Cross-Validation (every sample tested unseen)
+    print(f"=== Step 1: {args.folds}-Fold Stratified Cross-Validation ({len(corpus)} samples) ===")
+    cv = cross_validate_continuous(corpus, k_folds=args.folds, max_epochs=args.max_epochs)
+    for f in cv["folds"]:
+        print(
+            f"  Fold {f['fold']}: n={f['n']:2d} | unseen_acc={f['accuracy']:.1%} | "
+            f"false_muscle={f['false_muscle']} | false_brain={f['false_brain']} | tau={f['threshold']:.2f}"
+        )
+    print(
+        f"-> True {args.folds}-Fold Unseen CV Accuracy: {cv['cv_accuracy']:.1%} | "
+        f"CV False-Muscle Rate: {cv['cv_false_muscle_rate']:.1%} ({cv['cv_false_muscle_count']} errors)\n"
+    )
+
+    # 2. Strictly Disjoint 80% Train/Val vs 20% Unseen Held-Out Test Split
+    rng = random.Random(42)
+    pos = [s for s in corpus if s[1] in {"muscle", "muscle_memory"}]
+    neg = [s for s in corpus if s not in pos]
+    rng.shuffle(pos)
+    rng.shuffle(neg)
+    h_pos = max(1, int(len(pos) * 0.2))
+    h_neg = max(1, int(len(neg) * 0.2))
+    heldout_test = pos[:h_pos] + neg[:h_neg]
+    train_pool = pos[h_pos:] + neg[h_neg:]
+
+    print(f"=== Step 2: Continuous Training (train={len(train_pool)}, unseen_heldout={len(heldout_test)}) ===")
+    working_train = list(train_pool)
     best_model = None
     best_score = -1.0
 
-    print(f"=== Continuous Router Training ({len(base_corpus)} base samples, up to {args.rounds} rounds) ===")
     for rnd in range(1, args.rounds + 1):
         model, metrics = train_continuous(
-            working_corpus,
+            working_train,
             max_epochs=args.max_epochs,
             target_accuracy=args.target_acc,
             max_false_muscle_rate=0.0,
             patience=30,
             seed=42 + rnd,
         )
+        # Evaluate on unseen held-out test set (NEVER added to working_train)
+        test_acc, test_fm, test_fb = _eval_unseen(model, heldout_test)
+        # Evaluate on train_pool to mine hard negatives ONLY from train_pool
+        tr_acc, tr_fm, tr_fb = _eval_unseen(model, train_pool)
 
-        # Evaluate on full base corpus
-        full_correct = 0
-        false_muscle = []
-        false_brain = []
-        for text, expected in base_corpus:
-            pred, prob = model.predict(text)
-            exp_bin = "muscle" if expected in {"muscle", "muscle_memory"} else "full_brain"
-            if pred == exp_bin:
-                full_correct += 1
-            elif pred == "muscle" and exp_bin == "full_brain":
-                false_muscle.append((text, expected, prob))
-            else:
-                false_brain.append((text, expected, prob))
-
-        full_acc = full_correct / len(base_corpus)
-        fm_rate = len(false_muscle) / max(1, sum(1 for _, e in base_corpus if e not in {"muscle", "muscle_memory"}))
-        score = full_acc - (5.0 * fm_rate)
+        actual_brain_test = max(1, sum(1 for _, e in heldout_test if e not in {"muscle", "muscle_memory"}))
+        score = test_acc - (5.0 * (test_fm / actual_brain_test))
 
         print(
-            f"[Round {rnd}] epochs={metrics.epochs_run:3d} | val_acc={metrics.val_accuracy:.1%} "
-            f"val_fm={metrics.val_false_muscle_count} | full_acc={full_acc:.1%} "
-            f"full_fm={len(false_muscle)} full_fb={len(false_brain)} | tau={model.threshold:.2f}"
+            f"[Round {rnd}] epochs={metrics.epochs_run:3d} | val_acc={metrics.val_accuracy:.1%} | "
+            f"unseen_test_acc={test_acc:.1%} (fm={test_fm}, fb={test_fb}) | tau={model.threshold:.2f}"
         )
 
         if score > best_score:
             best_score = score
             best_model = model
 
-        if len(false_muscle) == 0 and full_acc >= args.target_acc:
-            print(f"[CONVERGED] Achieved {full_acc:.1%} accuracy and 0 false-muscle errors at round {rnd}!")
+        # Mine hard examples ONLY from train_pool (never from heldout_test)
+        for text, expected in train_pool:
+            pred, _ = model.predict(text)
+            exp_bin = "muscle" if expected in {"muscle", "muscle_memory"} else "full_brain"
+            if pred != exp_bin:
+                if pred == "muscle":
+                    working_train.extend([(text, expected)] * 3)
+                else:
+                    working_train.append((text, expected))
+
+        if tr_fm == 0 and tr_acc >= args.target_acc and test_fm == 0:
             break
 
-        # Hard-negative & missed-muscle mining for next round
-        for text, expected, _ in false_muscle:
-            working_corpus.extend([(text, expected)] * 3)
-        for text, expected, _ in false_brain:
-            working_corpus.append((text, expected))
-
     if best_model is not None:
+        final_acc, final_fm, final_fb = _eval_unseen(best_model, heldout_test)
+        best_model.metadata.update({
+            "cv_5fold_accuracy": cv["cv_accuracy"],
+            "cv_5fold_false_muscle_rate": cv["cv_false_muscle_rate"],
+            "unseen_heldout_accuracy": round(final_acc, 4),
+            "unseen_heldout_false_muscle": final_fm,
+            "unseen_heldout_false_brain": final_fb,
+        })
         best_model.save(args.out)
-        print(f"[SAVED] Best calibrated router model written to: {args.out}")
-        print(f"[META]  {best_model.metadata}")
+        print(f"\n[SAVED] {args.out}")
+        print(f"[HONEST METRICS] {best_model.metadata}")
 
     return 0
 
