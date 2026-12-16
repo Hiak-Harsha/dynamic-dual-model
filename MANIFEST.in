@@ -1,0 +1,4 @@
+include trained_router_model.json
+include seed_skills.json
+include LICENSE
+include README.md

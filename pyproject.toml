@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dynamic-dual-model"
-version = "9.1.0"
+version = "9.2.0"
 description = "Adaptive Dual-Mode LLM Architecture with Universal HTTP/SSE Gateway and MCP Server"
 readme = "README.md"
 license = { text = "MIT" }
@@ -73,6 +73,7 @@ py-modules = [
     "restart_agent",
     "retry_util",
     "router",
+    "router_trainer",
     "success_contracts",
     "tools",
     "universal_runtime",
