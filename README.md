@@ -1,4 +1,4 @@
-# Dynamic Dual-Mode Model Architecture (`v9.1.0`)
+# Dynamic Dual-Mode Model Architecture (`v9.2.0`)
 
 [![CI](https://github.com/Hiak-Harsha/dynamic-dual-model/actions/workflows/ci.yml/badge.svg)](https://github.com/Hiak-Harsha/dynamic-dual-model/actions/workflows/ci.yml)
 [![PyPI version](https://img.shields.io/pypi/v/dynamic-dual-model.svg)](https://pypi.org/project/dynamic-dual-model/)
@@ -10,7 +10,7 @@
 
 An adaptive dual-path LLM agent architecture that routes routine, deterministic, and learned procedural tasks through a lightweight **Muscle Memory** engine while escalating complex, context-dependent, high-risk, or uncertain tasks to a deliberative **Full Brain** — using structured **Continuation Handoffs** (`HandoffState`) instead of discarding partial work.
 
-> **Status:** Verified (`297/297` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing, 5-fold unseen CV `86.5%` / `2.2%` false-muscle). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
+> **Status:** Verified (`314/314` pytest tests passing, `build_manifest.json` v9.2.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing, 5-fold unseen CV `86.5%` / `2.2%` false-muscle). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
 
 ![Dual-Mode Routing & Continuous Training Flow](docs/images/dual_mode_flow.gif)
 
@@ -169,6 +169,11 @@ python dual_mode_agent.py --provider openai --model gpt-4o
 python dual_mode_agent.py --provider anthropic
 python dual_mode_agent.py --provider gemini
 python dual_mode_agent.py --provider openrouter
+
+# Configure Groq API key before running Groq
+$env:GROQ_API_KEY = "your_api_key"
+python dual_mode_agent.py --provider groq
+python dual_mode_agent.py --provider groq --model llama-3.3-70b-versatile
 ```
 
 Interactive REPL commands:
@@ -193,6 +198,7 @@ All providers plug into `UniversalModelRuntime` (`universal_runtime.py`) via `Mo
 | `anthropic` | `claude-sonnet-5` | `ANTHROPIC_API_KEY` | Anthropic Messages adapter (`anthropic_provider.py`) |
 | `openrouter` | `meta-llama/llama-3.3-70b-instruct` | `OPENROUTER_API_KEY` | OpenAI-compatible OpenRouter adapter |
 | `gemini` | `gemini-2.5-flash` | `GEMINI_API_KEY` | Google Generative Language REST adapter (`gemini_provider.py`) |
+| `groq` | `llama-3.3-70b-versatile` | `GROQ_API_KEY` | Groq Chat Completions adapter (`groq_provider.py`) |
 
 ---
 
@@ -400,7 +406,7 @@ python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 | `dual_mode_agent.py` | Interactive CLI REPL |
 | `restart_agent.py` | Pure-restart control baseline for scientific benchmarks |
 | `retry_util.py` | Exponential backoff with jitter for provider calls |
-| `anthropic_provider.py`, `openai_provider.py`, `ollama_provider.py`, `gemini_provider.py`, `mock_provider.py` | Provider adapters |
+| `anthropic_provider.py`, `openai_provider.py`, `ollama_provider.py`, `gemini_provider.py`, `groq_provider.py`, `mock_provider.py` | Provider adapters |
 | `benchmark/` | 4-condition scientific A/B experiment runner |
 | `scripts/` | Live validation, smoke tests, cache verification, A/B runner, CI audit sync |
 | `router_trainer.py`, `trained_router_model.json` | Continuous TF-IDF + subword n-gram router trainer, calibrator & saved model |
