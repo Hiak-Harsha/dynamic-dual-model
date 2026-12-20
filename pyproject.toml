@@ -61,6 +61,7 @@ py-modules = [
     "gateway",
     "gateway_server",
     "gemini_provider",
+    "groq_provider",
     "handoff",
     "mcp_server",
     "mock_provider",

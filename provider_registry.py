@@ -325,6 +325,26 @@ def _gemini_card_factory(model: str) -> ModelCapabilityCard:
     )
 
 
+def _groq_card_factory(model: str) -> ModelCapabilityCard:
+    return ModelCapabilityCard(
+        provider_name="groq",
+        model_id=model,
+        supports_tool_calls=True,
+        supports_structured_output=True,
+        supports_reasoning_effort=False,
+        supports_prompt_cache=False,
+        supports_native_tool_history=True,
+        supports_reasoning_usage=False,
+        supports_thinking=False,
+        supported_effort_levels=["low", "medium", "high"],
+        max_input_tokens=120000,
+        max_output_tokens=8192,
+        min_output_tokens=16,
+        input_cost_per_1k=0.00059,
+        output_cost_per_1k=0.00079,
+    )
+
+
 def build_default_registry(load_plugins: bool = True) -> ProviderRegistry:
     """Builds the registry with all built-in provider factories and optional entry-point plugins."""
     registry = ProviderRegistry()
@@ -410,6 +430,20 @@ def build_default_registry(load_plugins: bool = True) -> ProviderRegistry:
             capability_card_factory=_gemini_card_factory,
             requires_api_key="GEMINI_API_KEY",
             description="Google Gemini models via REST API",
+        ))
+    except ImportError:
+        pass
+
+    # Groq (Chat Completions API)
+    try:
+        from groq_provider import GroqProvider
+        registry.register(ProviderFactory(
+            name="groq",
+            provider_class=GroqProvider,
+            default_model="llama-3.3-70b-versatile",
+            capability_card_factory=_groq_card_factory,
+            requires_api_key="GROQ_API_KEY",
+            description="Groq models via Chat Completions API",
         ))
     except ImportError:
         pass

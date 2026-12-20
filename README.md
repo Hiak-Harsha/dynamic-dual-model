@@ -10,7 +10,7 @@
 
 An adaptive dual-path LLM agent architecture that routes routine, deterministic, and learned procedural tasks through a lightweight **Muscle Memory** engine while escalating complex, context-dependent, high-risk, or uncertain tasks to a deliberative **Full Brain** — using structured **Continuation Handoffs** (`HandoffState`) instead of discarding partial work.
 
-> **Status:** Verified (`297/297` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing, 5-fold unseen CV `86.5%` / `2.2%` false-muscle). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
+> **Status:** Verified (`314/314` pytest tests passing, `build_manifest.json` v9.1.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing, 5-fold unseen CV `86.5%` / `2.2%` false-muscle). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
 
 ![Dual-Mode Routing & Continuous Training Flow](docs/images/dual_mode_flow.gif)
 
@@ -47,12 +47,15 @@ Observed output from `python benchmark/scientific_ab_runner.py --live --provider
 ![Benchmark Token Efficiency](docs/images/benchmark_efficiency.jpg)
 
 ### 60-Second Continuation Handoff Trace
+
 When Muscle Memory hits a capability boundary (e.g., needing sandboxed file tools), it emits a compact `HandoffState` instead of restarting:
+
 ```text
 [Muscle] Parsed audit parameters -> [VERIFIED] Target: audit.log -> Missing tool: write_file
    └── HandoffState ──> [Full Brain] Treats verified facts as ground truth, executes write_file,
                         recomputation_count = 0 -> COMPLETED_VERIFIED
 ```
+
 See [examples/v5_trace_examples.md](examples/v5_trace_examples.md) for full JSON traces (skill promotion, quarantine filtering, and handoff continuation).
 
 ---
@@ -144,6 +147,7 @@ pip install -r requirements.txt
 ```
 
 Core dependencies in `requirements.txt`:
+
 - `anthropic>=0.40.0`
 - `openai>=1.50.0`
 - `pytest>=7.0.0`
@@ -169,13 +173,20 @@ python dual_mode_agent.py --provider openai --model gpt-4o
 python dual_mode_agent.py --provider anthropic
 python dual_mode_agent.py --provider gemini
 python dual_mode_agent.py --provider openrouter
+
+# Configure Groq API key before running Groq
+$env:GROQ_API_KEY = "your_api_key"
+python dual_mode_agent.py --provider groq
+python dual_mode_agent.py --provider groq --model llama-3.3-70b-versatile
 ```
 
 Interactive REPL commands:
+
 - `report` — print session token, cache, and cost telemetry
 - `quit` or `exit` — shut down cleanly and print final session report
 
 Optional session quota environment variables:
+
 - `AGENT_TOKEN_WARN_LIMIT` (default: `40000`)
 - `AGENT_TOKEN_HARD_LIMIT` (default: `90000`)
 
@@ -193,6 +204,7 @@ All providers plug into `UniversalModelRuntime` (`universal_runtime.py`) via `Mo
 | `anthropic` | `claude-sonnet-5` | `ANTHROPIC_API_KEY` | Anthropic Messages adapter (`anthropic_provider.py`) |
 | `openrouter` | `meta-llama/llama-3.3-70b-instruct` | `OPENROUTER_API_KEY` | OpenAI-compatible OpenRouter adapter |
 | `gemini` | `gemini-2.5-flash` | `GEMINI_API_KEY` | Google Generative Language REST adapter (`gemini_provider.py`) |
+| `groq` | `llama-3.3-70b-versatile` | `GROQ_API_KEY` | Groq Chat Completions adapter (`groq_provider.py`) |
 
 ---
 
@@ -201,6 +213,7 @@ All providers plug into `UniversalModelRuntime` (`universal_runtime.py`) via `Mo
 **dynamic-dual-model** is MIT-licensed and designed so anyone can plug in new models, providers, or verification contracts without modifying core routing or handoff code:
 
 ### 1. Register a Custom Provider in Python
+
 ```python
 from provider_registry import build_default_registry
 from universal_runtime import ModelCapabilityCard
@@ -223,15 +236,20 @@ registry.register_provider(
 ```
 
 ### 2. Zero-Touch Entry-Point Plugins (`pip install`)
+
 Third-party packages can expose a plugin function via `pyproject.toml`:
+
 ```toml
 [project.entry-points."dynamic_dual_model.providers"]
 my_provider = "my_package.provider:register"
 ```
+
 `build_default_registry()` automatically discovers and loads all `dynamic_dual_model.providers` entry points (with fault isolation if a plugin fails).
 
 ### 3. Multi-Model Matrix Testing
+
 Test routing, capability cards, and deterministic Muscle Memory across all providers and model variants in one command:
+
 ```powershell
 # Offline capability + deterministic routing matrix across all registered models
 python scripts/multi_model_matrix.py
@@ -261,6 +279,7 @@ python gateway_server.py --print-env
 ```
 
 Supported HTTP endpoints:
+
 - `POST /v1/chat/completions` (OpenAI Chat Completions, streaming SSE + JSON)
 - `POST /v1/responses` (OpenAI Responses API, streaming SSE + JSON)
 - `POST /v1/messages` (Anthropic Messages API, streaming SSE + JSON)
@@ -302,6 +321,7 @@ In addition to deterministic safety/arithmetic gates and LLM classification, `ro
 ![Continuous Router Training & Out-of-Sample Evaluation](docs/images/router_training_metrics.jpg)
 
 ### Observed Out-of-Sample Metrics (`python scripts/train_router.py`)
+
 | Evaluation Method | Scope | Accuracy | False-Muscle Rate | Notes |
 |---|---|---|---|---|
 | **5-Fold Stratified CV** | `229` unseen prompts | **`86.5%`** | **`2.2%` (`4` errors)** | Zero data leakage; every prompt tested unseen |
@@ -339,6 +359,7 @@ python scripts/verify_audit_sync.py
 ## Validation & Benchmark Runners
 
 ### Live / Mock Functional Validation (`scripts/live_validation.py`)
+
 Suites: `basic`, `deterministic`, `tool`, `handoff`, `restart_resume`, or `all`.
 
 ```powershell
@@ -367,6 +388,7 @@ python scripts/ab_runner.py --live --provider openai --model gpt-4o
 ```
 
 ### 4-Condition Scientific Experiment (`benchmark/scientific_ab_runner.py`)
+
 Compares **Condition A** (Brain-only), **Condition B** (Muscle-only), **Condition C** (Adaptive with Restart), and **Condition D** (Adaptive with Continuation):
 
 ```powershell
@@ -400,7 +422,7 @@ python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 | `dual_mode_agent.py` | Interactive CLI REPL |
 | `restart_agent.py` | Pure-restart control baseline for scientific benchmarks |
 | `retry_util.py` | Exponential backoff with jitter for provider calls |
-| `anthropic_provider.py`, `openai_provider.py`, `ollama_provider.py`, `gemini_provider.py`, `mock_provider.py` | Provider adapters |
+| `anthropic_provider.py`, `openai_provider.py`, `ollama_provider.py`, `gemini_provider.py`, `groq_provider.py`, `mock_provider.py` | Provider adapters |
 | `benchmark/` | 4-condition scientific A/B experiment runner |
 | `scripts/` | Live validation, smoke tests, cache verification, A/B runner, CI audit sync |
 | `router_trainer.py`, `trained_router_model.json` | Continuous TF-IDF + subword n-gram router trainer, calibrator & saved model |

@@ -1,7 +1,8 @@
 """
 test_contract.py — Universal Provider Conformance Suite.
 
-Verifies that all provider adapters (Mock, Simulator, Ollama, Gemini, OpenRouter)
+Verifies that all provider adapters
+(Mock, Simulator, Ollama, Gemini, OpenRouter, Groq)
 strictly satisfy the universal ModelProvider interface contract:
 1. Basic completion & stop reasons
 2. Empty & malformed response handling
@@ -22,6 +23,7 @@ from tests.mock_provider import MockProvider
 from tests.model_simulator import ModelSimulator
 from ollama_provider import OllamaProvider
 from gemini_provider import GeminiProvider
+from groq_provider import GroqProvider
 from openai_provider import OpenRouterProvider
 from universal_runtime import UniversalModelRuntime, CapabilityNegotiation, ModelCapabilityCard
 
@@ -128,21 +130,113 @@ def _create_mocked_openrouter() -> OpenRouterProvider:
     mock_resp.usage.input_tokens_details.cached_tokens = 0
     mock_client.responses.create.return_value = mock_resp
     return OpenRouterProvider(model="meta-llama/llama-3.3-70b-instruct", client=mock_client)
+def _create_mocked_groq() -> GroqProvider:
 
 
-@pytest.fixture(params=["mock", "simulator", "ollama", "gemini", "openrouter"])
+    """Creates a GroqProvider backed by a deterministic requester."""
+
+    def fake_groq_req(
+        endpoint: str,
+        payload: Dict[str, Any],
+    ) -> Dict[str, Any]:
+
+        assert endpoint == "/chat/completions"
+
+        message = {
+            "role": "assistant",
+            "content": "Groq mocked response",
+        }
+
+        finish_reason = "stop"
+
+        if payload.get("response_format"):
+            message["content"] = json.dumps({
+                "pathway": "full_brain",
+                "confidence": 0.95,
+                "context_required": True,
+                "tools_required": True,
+                "freshness_required": False,
+                "novelty": 0.7,
+                "risk": "medium",
+                "reasoning": "Mocked Groq routing response",
+            })
+
+        elif payload.get("tools"):
+            message["content"] = "Using tool"
+
+            message["tool_calls"] = [
+                {
+                    "id": "call_groq_1",
+                    "type": "function",
+                    "function": {
+                        "name": "read_file",
+                        "arguments": json.dumps({
+                            "path": "test.txt"
+                        }),
+                    },
+                }
+            ]
+
+            finish_reason = "tool_calls"
+
+        elif payload.get("max_completion_tokens") == 32:
+            message["content"] = "muscle_memory"
+
+        return {
+            "id": "chatcmpl-groq-test",
+            "choices": [
+                {
+                    "index": 0,
+                    "message": message,
+                    "finish_reason": finish_reason,
+                }
+            ],
+            "usage": {
+                "prompt_tokens": 40,
+                "completion_tokens": 20,
+                "total_tokens": 60,
+            },
+        }
+
+    return GroqProvider(
+        model="llama-3.3-70b-versatile",
+        api_key="fake_key",
+        request_fn=fake_groq_req,
+    )
+
+
+@pytest.fixture(
+    params=[
+        "mock",
+        "simulator",
+        "ollama",
+        "gemini",
+        "openrouter",
+        "groq",
+    ]
+)
 def provider(request) -> ModelProvider:
     if request.param == "mock":
         return MockProvider()
+
     elif request.param == "simulator":
         return ModelSimulator(mode="perfect")
+
     elif request.param == "ollama":
         return _create_mocked_ollama()
+
     elif request.param == "gemini":
         return _create_mocked_gemini()
+
     elif request.param == "openrouter":
         return _create_mocked_openrouter()
-    raise ValueError(f"Unknown provider param: {request.param}")
+
+    elif request.param == "groq":
+        return _create_mocked_groq()
+
+    raise ValueError(
+        f"Unknown provider param: {request.param}"
+    )
 
 
 # ============================================================
