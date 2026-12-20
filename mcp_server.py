@@ -63,7 +63,7 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     },
     {
         "name": "provider_status",
-        "description": "List all registered model providers (mock, ollama, openai, anthropic, openrouter, gemini) and their live availability.",
+        "description": "List all registered model providers (mock, ollama, openai, anthropic, openrouter, gemini, groq) and their live availability.",
         "inputSchema": {
             "type": "object",
             "properties": {},

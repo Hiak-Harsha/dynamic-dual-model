@@ -5,6 +5,7 @@ Tests HTTP authentication, error handling, tool calls,
 token accounting, and request formatting without live API calls.
 """
 
+import io
 import json
 import urllib.error
 from unittest.mock import MagicMock, patch
@@ -75,6 +76,9 @@ def test_groq_http_authentication():
         )
         assert request.get_header("Content-type") == (
             "application/json"
+        )
+        assert request.get_header("User-agent") == (
+            "DualModeAgent/9.2"
         )
         assert response.text == "Groq response"
 
@@ -211,14 +215,14 @@ def test_groq_http_error_handling():
         code=429,
         msg="Too Many Requests",
         hdrs=None,
-        fp=None,
+        fp=io.BytesIO(b'{"error": {"message": "Rate limit exceeded"}}'),
     )
 
     with patch(
         "urllib.request.urlopen",
         side_effect=error,
     ):
-        with pytest.raises(RuntimeError, match="429"):
+        with pytest.raises(RuntimeError, match="429.*Rate limit exceeded"):
             provider.muscle_memory_reply("Hello")
 
 

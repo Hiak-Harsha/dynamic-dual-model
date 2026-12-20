@@ -1,5 +1,5 @@
 {
-  "version": "9.1.0",
+  "version": "9.2.0",
   "spec": "V9.1 Universal Model Runtime, Provider Conformance & Truthfulness Hardening",
   "test_count": 314,
   "test_status": "ALL_PASSING",
@@ -71,6 +71,6 @@
     "provider_registry.py": "3b9c7a46979777ca211cfc25f95ed0502c27185a32e08789dbb0ce1b6313011c",
     "tests/mock_provider.py": "f30d3d822817ad9fe4d53dc5303d9bedad00f3097cd4f8fa24f3fd50608600f4",
     "tests/model_simulator.py": "882e1fbc5b9488064a9d9281c2d89264fb55116c4211375f081be5c37cdbb79b",
-    "groq_provider.py": "7c397edec9f5b40ca56d2dfd3eb0e25919340da559bb161786e6ab1eb7fd123a"
+    "groq_provider.py": "1cd0245ec1a07b8f345be8262a8116757c4cec1ae00c15377ccf81cb1f5abee5"
   }
 }

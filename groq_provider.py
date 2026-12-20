@@ -1,4 +1,3 @@
-
 """Groq provider adapter for the Universal Model Runtime."""
 
 from __future__ import annotations
@@ -70,6 +69,7 @@ class GroqProvider(ModelProvider):
             headers={
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
+                "User-Agent": "DualModeAgent/9.2",
             },
             method="POST",
         )
@@ -83,8 +83,12 @@ class GroqProvider(ModelProvider):
                 )
 
         except urllib.error.HTTPError as exc:
+            error_body = exc.read().decode(
+                "utf-8", errors="replace"
+            )
+
             raise RuntimeError(
-                f"Groq API returned HTTP {exc.code}"
+                f"Groq API returned HTTP {exc.code}: {error_body}"
             ) from exc
 
         except urllib.error.URLError as exc:
