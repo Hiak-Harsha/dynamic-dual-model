@@ -4,13 +4,13 @@
 [![PyPI version](https://img.shields.io/pypi/v/dynamic-dual-model.svg)](https://pypi.org/project/dynamic-dual-model/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests: 297 Passed](https://img.shields.io/badge/Tests-297%20passed-brightgreen)](tests/)
+[![Tests: 314 Passed](https://img.shields.io/badge/Tests-314%20passed-brightgreen)](tests/)
 [![MCP & HTTP/SSE Gateway](https://img.shields.io/badge/Protocol-MCP%20%7C%20HTTP%2FSSE-purple)](mcp_server.py)
 [![M8ven Score](https://m8ven.ai/badge/mcp/Hiak-Harsha/dynamic-dual-model)](https://m8ven.ai/mcp/Hiak-Harsha/dynamic-dual-model?s=readme)
 
 An adaptive dual-path LLM agent architecture that routes routine, deterministic, and learned procedural tasks through a lightweight **Muscle Memory** engine while escalating complex, context-dependent, high-risk, or uncertain tasks to a deliberative **Full Brain** — using structured **Continuation Handoffs** (`HandoffState`) instead of discarding partial work.
 
-> **Status:** Verified (`314/314` pytest tests passing, `build_manifest.json` v9.2.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing, 5-fold unseen CV `86.5%` / `2.2%` false-muscle). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini.
+> **Status:** Verified (`314/314` pytest tests passing, `build_manifest.json` v9.2.0 checksum-synced, live Ollama `llama3.2` 5-turn smoke test passing, 5-fold unseen CV `82.4%` / `1.0%` false-muscle on `262` samples). Packaged benchmark artifacts in `results/`/`experiments/` are simulation baselines (`MockProvider` / `ModelSimulator`); live validation scripts support Ollama, OpenAI, Anthropic, and Gemini (`Groq` adapter merged with mocked tests).
 
 ![Dual-Mode Routing & Continuous Training Flow](docs/images/dual_mode_flow.gif)
 
@@ -270,7 +270,7 @@ Supported HTTP endpoints:
 - `POST /v1/chat/completions` (OpenAI Chat Completions, streaming SSE + JSON)
 - `POST /v1/responses` (OpenAI Responses API, streaming SSE + JSON)
 - `POST /v1/messages` (Anthropic Messages API, streaming SSE + JSON)
-- `GET /v1/models`, `GET /v1/stats` (live token/cost savings telemetry), `GET /health`
+- `GET /v1/models`, `GET /v1/stats`, `GET /metrics` (JSON or Prometheus `?format=prometheus` telemetry), `GET /health`
 
 Point any compatible client (OpenAI/Anthropic SDKs, Claude Code, Codex, Cursor, Cline, Open WebUI, `curl`) to the gateway:
 
@@ -310,9 +310,11 @@ In addition to deterministic safety/arithmetic gates and LLM classification, `ro
 ### Observed Out-of-Sample Metrics (`python scripts/train_router.py`)
 | Evaluation Method | Scope | Accuracy | False-Muscle Rate | Notes |
 |---|---|---|---|---|
-| **5-Fold Stratified CV** | `229` unseen prompts | **`86.5%`** | **`2.2%` (`4` errors)** | Zero data leakage; every prompt tested unseen |
-| **Disjoint 80/20 Held-Out** | `45` unseen prompts | **`80.0%`** (saved) / **`91.1%`** (peak) | **`0.0%`** (saved) / `2` errors (peak) | Safety-first checkpoint prioritizes `0` false-muscle |
+| **5-Fold Stratified CV** | `262` unseen prompts | **`82.4%`** | **`1.0%` (`2` errors)** | Zero data leakage; every prompt tested unseen |
+| **Disjoint 80/20 Held-Out** | `52` unseen prompts | **`86.5%`** | **`1` error (`6` false-brain)** | Expanded corpus (`vocab_size: 2409`, `tau=0.39`) |
 | **Deterministic Gate + Fallback** | `215` cases (`eval_classifier.py --dry-run`) | **`94.0%`** (`202/215`) | **`0.0%` (`0` errors)** | `100.0%` Muscle Precision & `100.0%` Brain Recall |
+
+*(Note: `docs/images/router_training_metrics.jpg` depicts the earlier `229`-sample baseline run.)*
 
 ```powershell
 # Run 5-fold cross-validation + continuous train -> test -> retrain loop
@@ -327,10 +329,10 @@ python scripts/train_router.py --rounds 6 --folds 5
 # 1. Bytecode / syntax check across all files
 python -m compileall -q .
 
-# 2. Full automated test suite (297 tests)
+# 2. Full automated test suite (314 tests)
 python -m pytest -q
 
-# 3. Universal Provider Conformance suite (35 tests)
+# 3. Universal Provider Conformance suite (42 tests)
 python -m pytest tests/provider_contract/ -q
 
 # 4. Line coverage report
@@ -376,10 +378,14 @@ python scripts/ab_runner.py --live --provider openai --model gpt-4o
 Compares **Condition A** (Brain-only), **Condition B** (Muscle-only), **Condition C** (Adaptive with Restart), and **Condition D** (Adaptive with Continuation):
 
 ```powershell
-python benchmark/scientific_ab_runner.py --mock --limit 18
+python benchmark/scientific_ab_runner.py --mock
 python benchmark/scientific_ab_runner.py --live --provider ollama --model llama3.2 --limit 18
 python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 ```
+
+Latest expanded **24-task** `--mock` run (includes 6 multi-step coding/file-tool tasks):
+- **Condition C (Adaptive Restart):** `32,150` tokens, `6` recomputations
+- **Condition D (Adaptive Continuation):** `24,710` tokens, **`0` recomputations** (`23.1%` token savings vs Condition C, `6` duplicate calls avoided)
 
 *(Note: Existing artifacts generated in `results/` and `experiments/` are simulation baselines produced with `MockProvider` and `ModelSimulator`; live LLM validation requires active API credits or a running Ollama instance.)*
 
@@ -410,7 +416,7 @@ python benchmark/scientific_ab_runner.py --live --provider openai --limit 18
 | `benchmark/` | 4-condition scientific A/B experiment runner |
 | `scripts/` | Live validation, smoke tests, cache verification, A/B runner, CI audit sync |
 | `router_trainer.py`, `trained_router_model.json` | Continuous TF-IDF + subword n-gram router trainer, calibrator & saved model |
-| `tests/` | 297 unit, integration, adversarial, evaluation, and provider-contract tests |
+| `tests/` | 314 unit, integration, adversarial, evaluation, and provider-contract tests |
 | `CONTRIBUTING.md` | Developer setup, test commands, and guide for adding new providers |
 | `docs/` | Detailed audit and readiness reports |
 
