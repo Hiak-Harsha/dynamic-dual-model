@@ -305,6 +305,17 @@ def test_http_gateway_native_passthrough_preserves_upstream():
             assert captured["path"] == "/v1/chat/completions"
             assert captured["auth"] == "Bearer test-user-key"
             assert len(captured["payload"]["tools"]) == 1
+
+        # Verify /metrics endpoint (JSON + Prometheus text format)
+        with urllib.request.urlopen(f"http://127.0.0.1:{gw_port}/metrics", timeout=5) as mr:
+            m_json = json.loads(mr.read().decode())
+            assert m_json["total_requests"] >= 1
+            assert m_json["breakdown"]["brain_upstream"] >= 1
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{gw_port}/metrics?format=prometheus", timeout=5) as pr:
+            m_prom = pr.read().decode()
+            assert "dynamic_dual_model_requests_total" in m_prom
+            assert "dynamic_dual_model_tokens_saved_total" in m_prom
     finally:
         gw_server.shutdown()
         gw_server.server_close()

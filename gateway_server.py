@@ -114,10 +114,54 @@ def make_gateway_handler(engine: GatewayEngine):
                 self._send_json(200, {
                     "status": "ok",
                     "service": "dynamic-dual-model-universal-gateway",
-                    "version": "9.1.0",
+                    "version": "9.2.0",
                     "muscle_tier": muscle_info,
                     "brain_tier": brain_info,
-                    "endpoints": ["/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/models", "/v1/stats", "/health"],
+                    "endpoints": ["/v1/chat/completions", "/v1/responses", "/v1/messages", "/v1/models", "/v1/stats", "/metrics", "/health"],
+                })
+                return
+
+            if path == "/metrics":
+                snap = engine.stats.snapshot()
+                accept = self.headers.get("Accept", "")
+                if "format=prometheus" in self.path or "text/plain" in accept:
+                    b = snap["breakdown"]
+                    t = snap["tokens"]
+                    prom = (
+                        "# HELP dynamic_dual_model_requests_total Total gateway requests\n"
+                        "# TYPE dynamic_dual_model_requests_total counter\n"
+                        f"dynamic_dual_model_requests_total {snap['total_requests']}\n"
+                        "# HELP dynamic_dual_model_cache_hits_total Cache hit count\n"
+                        "# TYPE dynamic_dual_model_cache_hits_total counter\n"
+                        f"dynamic_dual_model_cache_hits_total {b['cache']}\n"
+                        "# HELP dynamic_dual_model_muscle_hits_total Muscle deterministic + model hits\n"
+                        "# TYPE dynamic_dual_model_muscle_hits_total counter\n"
+                        f"dynamic_dual_model_muscle_hits_total {b['muscle_deterministic'] + b['muscle_model']}\n"
+                        "# HELP dynamic_dual_model_brain_forwards_total Full Brain upstream forwards\n"
+                        "# TYPE dynamic_dual_model_brain_forwards_total counter\n"
+                        f"dynamic_dual_model_brain_forwards_total {b['brain_upstream']}\n"
+                        "# HELP dynamic_dual_model_tokens_saved_total Estimated flagship tokens saved\n"
+                        "# TYPE dynamic_dual_model_tokens_saved_total counter\n"
+                        f"dynamic_dual_model_tokens_saved_total {t['estimated_flagship_tokens_saved']}\n"
+                        "# HELP dynamic_dual_model_offload_rate_pct Percentage handled locally\n"
+                        "# TYPE dynamic_dual_model_offload_rate_pct gauge\n"
+                        f"dynamic_dual_model_offload_rate_pct {snap['offload_rate_pct']}\n"
+                        "# HELP dynamic_dual_model_estimated_usd_saved Estimated USD saved\n"
+                        "# TYPE dynamic_dual_model_estimated_usd_saved gauge\n"
+                        f"dynamic_dual_model_estimated_usd_saved {snap['estimated_usd_saved']}\n"
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self._send_cors_headers()
+                    self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+                    self.send_header("Content-Length", str(len(prom)))
+                    self.end_headers()
+                    self.wfile.write(prom)
+                    return
+
+                self._send_json(200, {
+                    "service": "dynamic-dual-model-universal-gateway",
+                    "version": "9.2.0",
+                    **snap,
                 })
                 return
 

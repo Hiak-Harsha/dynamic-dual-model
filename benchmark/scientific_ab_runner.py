@@ -81,6 +81,14 @@ SCIENTIFIC_WORKLOAD = [
     {"id": 16, "turn": "What is the capital of Australia?", "category": "factual_trivia"},
     {"id": 17, "turn": "Inspect calc_math.py and verify its syntax.", "category": "tool_file"},
     {"id": 18, "turn": "Thank you for the verification!", "category": "acknowledgment"},
+
+    # 19-24: Multi-Step Coding & Partial-Progress Continuation Tasks (Issue #4)
+    {"id": 19, "turn": "write_file path='service_cfg.json' content='{\"port\": 8080, \"workers\": 4}' overwrite=True", "category": "multi_step_tool"},
+    {"id": 20, "turn": "Read service_cfg.json and validate that workers is 4, then summarize the config.", "category": "multi_step_tool"},
+    {"id": 21, "turn": "Write a Python module string_utils.py defining slugify(text) and verify it.", "category": "multi_step_coding"},
+    {"id": 22, "turn": "Inspect string_utils.py and add a reverse_words(text) helper without breaking slugify.", "category": "multi_step_coding"},
+    {"id": 23, "turn": "validate json: {\"service\": \"gateway\", \"metrics\": true, \"port\": 8787}", "category": "deterministic_parsing"},
+    {"id": 24, "turn": "Read service_cfg.json and check if port 8080 is configured.", "category": "multi_step_tool"},
 ]
 
 
